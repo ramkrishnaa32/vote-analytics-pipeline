@@ -262,13 +262,41 @@ Then the following should be the content of your `outlier_weeks` view:
 Please include instructions about your strategy and important decisions you made in the README file. You should also include answers to the following questions, please make sure these are answered without the use AI tools as we would like to understand your thought process:
 
 1. What kind of data quality measures would you apply to your solution in production?
-2. What would need to change for the solution scale to work with a 10TB dataset with 5GB new data arriving each day?
-3. Please tell us in your modified README about any assumptions you have made in your solution (below).
+     - Enforce schema on read
+     - Validate types and required fields: Id, PostId, VoteTypeId, CreationDate
+     - Uniqueness of Id (no duplicate Id)
+     - Null/empty checks: Id, CreationDate, VoteTypeId
+     - Schema drift detection (alerts when new/removed fields appear)
+       
+3. What would need to change for the solution scale to work with a 10TB dataset with 5GB new data arriving each day?
+     - Move to object storage with columnar formats (Parquet)
+     - Partitioning the data by date (year, week)
+     - Implementing incremental load instead of full load each time (Ingestion)
+     - Using distributed computing, autoscaling workers
+     - Continuously monitoring the jobs to find out the bottlenecks
+     - Performance optimization: repartitioning, allowing proper resource allocation
+       
+5. Please tell us in your modified README about any assumptions you have made in your solution (below).
+     - Id is unique per vote record
+     - JSON Lines are well structured, and unknown extra fields are ignored
+     - Recreating votes on each ingestion run
+     - UserId may or may not be present, captured when available
 
+## Your Approach and answers to follow-up questions
 
-## Your Approach and answers to follow-up questions 
+_Please provide an explanation of your implementation approach and the additional questions **here**_
 
-_Please provide an explaination to your implementation approach and the additional questions **here**_
+Ingestion:
+   - Create schema blog_analysis
+   - Load the JSON file via DuckDB read_json_auto()
+   - Columns: Id BIGINT, PostId BIGINT, VoteTypeId INTEGER, CreationDate TIMESTAMP, optional UserId BIGINT
+   - Deduplicate by Id using row_number() and recreate blog_analysis.votes on each run
+
+Outliers:
+   - Read from blog_analysis.votes
+   - Calculate the weekly totals
+   - Impelementing outlier rule: abs(1 − VoteCount / MeanVotes) > 0.2
+   - Create/replace blog_analysis.outlier_weeks and print sorted results
 
 ## AI Tool Usage
 
